@@ -1,0 +1,23 @@
+{
+  "version": "Notebook v4",
+  "source": "https://www.kaggle.com/code/dragonsnail67/notebook-v4-datmin",
+  "totalPhotos": 2918,
+  "cvPhotos": 2584,
+  "testPhotos": 320,
+  "phonePhotos": 14,
+  "models": [
+    {"name":"SVM","tta":false,"oof":0.732,"test":0.748,"exact":0.644,"phone":"4/14"},
+    {"name":"EfficientNet-B0","tta":true,"oof":0.889,"test":0.933,"exact":0.881,"phone":"10/14"},
+    {"name":"ConvNeXt-Tiny","tta":true,"oof":0.910,"test":0.943,"exact":0.900,"phone":"9/14"},
+    {"name":"ViT-Tiny","tta":true,"oof":0.891,"test":0.926,"exact":0.878,"phone":"9/14"},
+    {"name":"SegFormer-B0","tta":false,"oof":0.900,"test":0.917,"exact":0.878,"phone":"8/14"},
+    {"name":"MobileViT-S","tta":true,"oof":0.902,"test":0.942,"exact":0.900,"phone":"10/14"},
+    {"name":"DINOv2-S","tta":true,"oof":0.918,"test":0.936,"exact":0.894,"phone":"9/14"}
+  ],
+  "cases": [
+    {"title":"Permukaan bergelombang", "description":"DINOv2-S + TTA memberi skor 0,99 pada Bumpy. Prediksi cocok dengan label acuan notebook.","actual":["Bumpy"],"predicted":["Bumpy"],"scores":{"Normal":0.02,"Damaged":0.22,"Bumpy":0.99,"Wet":0.06},"image":"./contoh-1962.jpg"},
+    {"title":"Kerusakan permukaan", "description":"DINOv2-S + TTA memprediksi Damaged. Skor ditampilkan hingga dua desimal seperti pada notebook.","actual":["Damaged"],"predicted":["Damaged"],"scores":{"Normal":0.00,"Damaged":1.00,"Bumpy":0.04,"Wet":0.01},"image":"./contoh-1978.jpg"},
+    {"title":"Label basah ditambahkan", "description":"Skor Wet 0,76 melewati ambang 0,56, sehingga model menambahkan Wet pada foto dengan label acuan Normal.","actual":["Normal"],"predicted":["Normal","Wet"],"scores":{"Normal":0.98,"Damaged":0.02,"Bumpy":0.00,"Wet":0.76},"image":"./contoh-2059.jpg"},
+    {"title":"Label rusak terlewat", "description":"Skor Damaged 0,39 berada di bawah ambang 0,57. Model mempertahankan Wet dan memilih Normal untuk kondisi permukaannya.","actual":["Damaged","Wet"],"predicted":["Normal","Wet"],"scores":{"Normal":0.67,"Damaged":0.39,"Bumpy":0.00,"Wet":1.00}}
+  ]
+}

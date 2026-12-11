@@ -1,0 +1,10 @@
+{
+  "available": false,
+  "name": "MobileViT-S",
+  "file": "./model.onnx",
+  "inputSize": 224,
+  "labels": ["Normal", "Damaged", "Bumpy", "Wet"],
+  "thresholds": {"Normal": 0.5, "Damaged": 0.5, "Bumpy": 0.5, "Wet": 0.5},
+  "mean": [0.485, 0.456, 0.406],
+  "std": [0.229, 0.224, 0.225]
+}
