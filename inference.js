@@ -16,17 +16,13 @@ async function loadModel() {
 }
 
 export function decideLabels(scores, thresholds) {
-  const surfaceLabels = ['Normal', 'Damaged', 'Bumpy'];
-  const predicted = Object.keys(scores).filter(label => scores[label] >= thresholds[label]);
-  const normal = predicted.indexOf('Normal');
-  if (normal >= 0 && (predicted.includes('Damaged') || predicted.includes('Bumpy'))) {
-    predicted.splice(normal, 1);
+  const labels = ['Normal', 'Damaged', 'Bumpy', 'Wet'];
+  const predicted = labels.filter(label => scores[label] >= thresholds[label]);
+  if (predicted.length === 0) {
+    return [labels.reduce((best, label) => scores[label] > scores[best] ? label : best)];
   }
-  if (!surfaceLabels.some(label => predicted.includes(label))) {
-    const best = surfaceLabels.reduce((current, label) => scores[label] > scores[current] ? label : current);
-    predicted.unshift(best);
-  }
-  return predicted;
+  const hasSurfaceDamage = predicted.includes('Damaged') || predicted.includes('Bumpy');
+  return hasSurfaceDamage ? predicted.filter(label => label !== 'Normal') : predicted;
 }
 
 export async function predict(file) {
@@ -54,10 +50,12 @@ export async function predict(file) {
     }
   }
   const output = await session.run({ [session.inputNames[0]]: new ort.Tensor('float32', input, [1, 3, size, size]) });
-  const logits = output[session.outputNames[0]].data;
-  if (logits.length !== config.labels.length || !Array.from(logits).every(Number.isFinite)) {
+  const values = Array.from(output[session.outputNames[0]].data);
+  if (values.length !== config.labels.length || !values.every(Number.isFinite)) {
     throw new Error('Output model tidak cocok dengan konfigurasi label.');
   }
-  const scores = Object.fromEntries(config.labels.map((label, index) => [label, 1 / (1 + Math.exp(-logits[index]))]));
+  const probabilities = config.output === 'probabilities' ? values : values.map(logit => 1 / (1 + Math.exp(-logit)));
+  if (probabilities.some(value => value < 0 || value > 1)) throw new Error('Skor model di luar rentang 0–1.');
+  const scores = Object.fromEntries(config.labels.map((label, index) => [label, probabilities[index]]));
   return { scores, labels: decideLabels(scores, config.thresholds) };
 }

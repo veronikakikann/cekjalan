@@ -21,11 +21,14 @@ async function readJson(path) {
 function navigate() {
   if (location.hash === '#konten') return;
   const showDemo = location.hash === '#coba';
+  const showGallery = location.hash === '#galeri';
   get('hasil').hidden = showDemo;
   get('coba').hidden = !showDemo;
-  get('nav-hasil').toggleAttribute('aria-current', !showDemo);
-  get('nav-coba').toggleAttribute('aria-current', showDemo);
-  get(showDemo ? 'nav-coba' : 'nav-hasil').setAttribute('aria-current', 'page');
+  for (const [id, active] of [['nav-hasil', !showDemo && !showGallery], ['nav-galeri', showGallery], ['nav-coba', showDemo]]) {
+    if (active) get(id).setAttribute('aria-current', id === 'nav-galeri' ? 'location' : 'page');
+    else get(id).removeAttribute('aria-current');
+  }
+  if (showGallery && !get('dashboard-data').hidden) get('galeri').scrollIntoView();
 }
 
 function bar(value, description) {
@@ -38,9 +41,9 @@ function bar(value, description) {
   return meter;
 }
 
-function renderModelScores(models) {
+function renderModelScores(models, selected) {
   const ordered = Array.from(models).sort((left, right) => right.oof - left.oof);
-  const best = ordered[0];
+  const best = ordered.find(model => model.name === selected.name && model.tta === selected.tta);
   if (best) {
     get('selected-model').hidden = false;
     get('selected-name').textContent = modelName(best);
@@ -97,37 +100,78 @@ function addScores(container, scores) {
   }
 }
 
-function renderCases(cases) {
+function modelSummary(selected) {
+  const name = modelName(selected);
+  get('gallery-model').textContent = name;
+  const tta = selected.tta ? ' Dengan test-time augmentation (TTA), tiap fold menilai foto asli, versi cermin, dan dua versi yang digeser.' : '';
+  get('method-model').textContent = `${name} merata-ratakan skor dari ${selected.folds} model ${selected.name} dengan pembagian data latih dan validasi yang berbeda. Setiap label punya skor sigmoid sendiri.${tta}`;
+  for (const [label, value] of Object.entries(selected.thresholds)) {
+    get('thresholds').append(element('li', `${label} ${value.toLocaleString('id-ID', { minimumFractionDigits: 2 })}`, `pill ${label.toLowerCase()}`));
+  }
+}
+
+function caseCard(example) {
+  const card = element('article', undefined, 'case-card');
+  const image = element('img');
+  image.src = example.image;
+  image.alt = `Kondisi jalan pada foto ${example.id}`;
+  image.loading = 'lazy';
+  image.decoding = 'async';
+  image.width = image.height = 224;
+  card.append(image);
+
+  const header = element('div', undefined, 'case-heading');
+  const match = example.actual.length === example.predicted.length && example.actual.every(label => example.predicted.includes(label));
+  header.append(element('h3', `Foto ${example.id}`), element('span', match ? 'Semua label cocok' : 'Ada label berbeda', `case-match${match ? ' exact' : ''}`));
+  card.append(header, element('p', example.split === 'phone' ? 'Foto HP' : 'Data test', 'case-source'));
+
+  const comparisons = element('dl');
+  for (const [caption, value] of [['Label acuan', example.actual], ['Prediksi', example.predicted]]) {
+    const chips = element('dd', undefined, 'pills');
+    addLabels(chips, value);
+    comparisons.append(element('dt', caption), chips);
+  }
+  const details = element('details', undefined, 'case-details');
+  const scores = element('div', undefined, 'scores');
+  addScores(scores, example.scores);
+  details.append(element('summary', 'Skor tiap label'), scores);
+  card.append(comparisons, details);
+  return card;
+}
+
+function setupGallery(cases) {
+  const pageSize = 9;
   const container = get('case-cards');
-  if (cases.length === 0) {
-    container.append(element('p', 'Belum ada contoh prediksi yang dipublikasikan.', 'notice'));
-    return;
+  const more = get('gallery-more');
+  const source = get('filter-source');
+  const label = get('filter-label');
+  const count = get('filter-count');
+  let matches = [];
+  let shown = 0;
+
+  function showPage(moveFocus = false) {
+    const cards = matches.slice(shown, shown + pageSize).map(caseCard);
+    container.append(...cards);
+    shown += cards.length;
+    more.hidden = shown >= matches.length;
+    get('gallery-status').textContent = shown
+      ? `Menampilkan ${integer.format(shown)} dari ${integer.format(matches.length)} foto`
+      : 'Belum ada foto yang cocok dengan filter ini.';
+    if (moveFocus) cards[0]?.querySelector('summary').focus();
   }
-  for (const example of cases) {
-    const card = element('article', undefined, 'case-card');
-    if (example.image) {
-      const image = element('img');
-      image.src = example.image;
-      image.alt = `Foto jalan untuk contoh ${example.title}`;
-      image.loading = 'lazy';
-      card.append(image);
-    }
-    card.append(element('h3', example.title));
-    if (example.description) card.append(element('p', example.description));
-    const comparisons = element('dl');
-    for (const [caption, value] of [['Label acuan', example.actual], ['Prediksi', example.predicted]]) {
-      const chips = element('dd', undefined, 'pills');
-      addLabels(chips, value);
-      comparisons.append(element('dt', caption), chips);
-    }
-    card.append(comparisons);
-    if (example.scores) {
-      const scores = element('div', undefined, 'scores');
-      addScores(scores, example.scores);
-      card.append(scores);
-    }
-    container.append(card);
+
+  function applyFilters() {
+    matches = cases.filter(example => (!source.value || example.split === source.value)
+      && (!label.value || example.actual.includes(label.value))
+      && (!count.value || (count.value === 'multi') === (example.actual.length > 1)));
+    shown = 0;
+    container.replaceChildren();
+    showPage();
   }
+
+  get('gallery-filters').addEventListener('change', applyFilters);
+  more.addEventListener('click', () => showPage(true));
+  applyFilters();
 }
 
 async function loadDashboard() {
@@ -136,10 +180,12 @@ async function loadDashboard() {
     for (const [id, count] of [['jumlah-foto', results.totalPhotos], ['jumlah-cv', results.cvPhotos], ['jumlah-test', results.testPhotos], ['jumlah-hp', results.phonePhotos]]) {
       if (Number.isFinite(count)) get(id).textContent = integer.format(count);
     }
-    renderModelScores(results.models);
-    renderCases(results.cases ?? []);
+    renderModelScores(results.models, results.selected);
+    modelSummary(results.selected);
+    setupGallery(results.cases ?? []);
     get('dashboard-status').hidden = true;
     get('dashboard-data').hidden = false;
+    if (location.hash === '#galeri') get('galeri').scrollIntoView();
   } catch {
     get('dashboard-status').textContent = 'Hasil eksperimen gagal dimuat. Coba muat ulang halaman.';
   }
@@ -160,7 +206,7 @@ async function loadModelStatus() {
     modelAvailable = model.available === true;
     get('model-status').textContent = modelAvailable
       ? `Model demo: ${model.name}. Pilih foto untuk mulai.`
-      : 'Prediksi foto baru belum aktif karena file model belum tersedia. Pratinjau foto sudah bisa dipakai.';
+      : 'Prediksi foto baru menunggu ekspor model V5 ke ONNX. Kamu bisa melihat prediksi V5 di galeri.';
   } catch {
     get('model-status').textContent = 'Konfigurasi model gagal dimuat. Coba muat ulang halaman.';
   }
