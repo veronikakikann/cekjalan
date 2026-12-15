@@ -46,7 +46,7 @@ function renderModelScores(models, selected) {
   const best = ordered.find(model => model.name === selected.name && model.tta === selected.tta);
   if (best) {
     get('selected-model').hidden = false;
-    get('selected-name').textContent = modelName(best);
+    get('selected-name').textContent = selectedName(best);
     get('selected-oof').textContent = metric.format(best.oof);
     get('selected-test').textContent = metric.format(best.test);
   }
@@ -81,6 +81,10 @@ function modelName(model) {
   return hasTta && !model.name.includes('TTA') ? `${model.name} + TTA` : model.name;
 }
 
+function selectedName(model) {
+  return model.tta ? modelName(model) : `${model.name} tanpa TTA`;
+}
+
 function addLabels(container, value) {
   const list = Array.isArray(value) ? value : String(value ?? '').split(/\s*[, +]\s*/).filter(Boolean);
   for (const label of list) {
@@ -101,12 +105,42 @@ function addScores(container, scores) {
 }
 
 function modelSummary(selected) {
-  const name = modelName(selected);
+  const name = selectedName(selected);
   get('gallery-model').textContent = name;
-  const tta = selected.tta ? ' Dengan test-time augmentation (TTA), tiap fold menilai foto asli, versi cermin, dan dua versi yang digeser.' : '';
-  get('method-model').textContent = `${name} merata-ratakan skor dari ${selected.folds} model ${selected.name} dengan pembagian data latih dan validasi yang berbeda. Setiap label punya skor sigmoid sendiri.${tta}`;
+  const input = selected.tta ? 'foto asli, versi cermin, dan dua versi yang digeser' : 'satu versi foto yang sudah disiapkan';
+  get('method-model').textContent = `${name} menilai ${input} dan merata-ratakan skor dari ${selected.folds} model hasil pelatihan pada fold berbeda. Setiap label punya skor sigmoid sendiri.`;
   for (const [label, value] of Object.entries(selected.thresholds)) {
     get('thresholds').append(element('li', `${label} ${value.toLocaleString('id-ID', { minimumFractionDigits: 2 })}`, `pill ${label.toLowerCase()}`));
+  }
+}
+
+function renderEvaluation(evaluation, selected) {
+  const { test, phone, confusion } = evaluation;
+  const errors = test.total - test.correct;
+  get('error-summary').textContent = `${selectedName(selected)} menebak semua label dengan tepat pada ${integer.format(test.correct)} dari ${integer.format(test.total)} foto test dan ${phone.correct} dari ${phone.total} foto HP. Pada ${integer.format(errors)} foto test, ada minimal satu label yang terlewat atau ditambahkan keliru.`;
+  for (const label of labels) {
+    const table = element('table', undefined, 'matrix');
+    table.append(element('caption', label));
+    const header = table.createTHead().insertRow();
+    header.append(element('td'));
+    for (const caption of ['Prediksi tidak', 'Prediksi ya']) {
+      const cell = element('th', caption);
+      cell.scope = 'col';
+      header.append(cell);
+    }
+    const body = table.createTBody();
+    for (const [caption, keys] of [['Acuan tidak', ['tn', 'fp']], ['Acuan ya', ['fn', 'tp']]]) {
+      const row = body.insertRow();
+      const cell = element('th', caption);
+      cell.scope = 'row';
+      row.append(cell);
+      for (const key of keys) {
+        const count = element('td', undefined, key === 'tn' || key === 'tp' ? 'matrix-correct' : 'matrix-error');
+        count.append(element('small', key.toUpperCase()), element('strong', integer.format(confusion[label][key])));
+        row.append(count);
+      }
+    }
+    get('confusion-matrices').append(table);
   }
 }
 
@@ -176,12 +210,13 @@ function setupGallery(cases) {
 
 async function loadDashboard() {
   try {
-    const results = await readJson('./hasil.json');
+    const results = await readJson('./hasil.json?v=5-dua');
     for (const [id, count] of [['jumlah-foto', results.totalPhotos], ['jumlah-cv', results.cvPhotos], ['jumlah-test', results.testPhotos], ['jumlah-hp', results.phonePhotos]]) {
       if (Number.isFinite(count)) get(id).textContent = integer.format(count);
     }
     renderModelScores(results.models, results.selected);
     modelSummary(results.selected);
+    renderEvaluation(results.evaluation, results.selected);
     setupGallery(results.cases ?? []);
     get('dashboard-status').hidden = true;
     get('dashboard-data').hidden = false;
@@ -206,7 +241,7 @@ async function loadModelStatus() {
     modelAvailable = model.available === true;
     get('model-status').textContent = modelAvailable
       ? `Model demo: ${model.name}. Pilih foto untuk mulai.`
-      : 'Prediksi foto baru menunggu ekspor model V5 ke ONNX. Kamu bisa melihat prediksi V5 di galeri.';
+      : 'Prediksi foto baru menunggu ekspor model V5 Dua ke ONNX. Kamu bisa melihat contoh prediksi di galeri.';
   } catch {
     get('model-status').textContent = 'Konfigurasi model gagal dimuat. Coba muat ulang halaman.';
   }

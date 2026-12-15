@@ -1,11 +1,11 @@
 {
   "available": false,
-  "name": "ConvNeXt-Tiny + TTA (Notebook V5)",
+  "name": "DINOv2-S tanpa TTA (Notebook V5 Dua)",
   "file": "./model.onnx",
   "output": "probabilities",
   "inputSize": 224,
   "labels": ["Normal", "Damaged", "Bumpy", "Wet"],
-  "thresholds": {"Normal": 0.57, "Damaged": 0.49, "Bumpy": 0.57, "Wet": 0.5},
+  "thresholds": {"Normal": 0.5, "Damaged": 0.5, "Bumpy": 0.45, "Wet": 0.5},
   "mean": [0.485, 0.456, 0.406],
   "std": [0.229, 0.224, 0.225]
 }
