@@ -237,11 +237,10 @@ function updateButton() {
 
 async function loadModelStatus() {
   try {
-    const model = await readJson('./model.json?v=5-dua-onnx');
+    const model = await readJson('./model.json?v=5-dua-mobile');
     modelAvailable = model.available === true;
-    get('model-status').textContent = modelAvailable
-      ? `${model.name}. Foto diproses di perangkatmu. Saat pertama kali dipakai, browser mengunduh model sekitar ${integer.format(model.downloadMb)} MB.`
-      : 'Prediksi foto baru menunggu ekspor model V5 Dua ke ONNX. Kamu bisa melihat contoh prediksi di galeri.';
+    get('model-status').hidden = modelAvailable;
+    get('model-status').textContent = modelAvailable ? '' : 'Cek foto belum tersedia.';
   } catch {
     get('model-status').textContent = 'Konfigurasi model gagal dimuat. Coba muat ulang halaman.';
   }
@@ -276,19 +275,17 @@ async function predictPhoto() {
   running = true;
   updateButton();
   get('prediction-result').hidden = true;
-  get('photo-status').textContent = 'Menganalisis foto…';
+  get('photo-status').textContent = 'Sedang dicek…';
   try {
-    const { predict } = await import('./inference.js?v=5-dua-onnx');
-    const result = await predict(requestFile, (fold, total) => {
-      if (currentFile === requestFile) get('photo-status').textContent = `Memproses model ${fold} dari ${total}…`;
-    });
+    const { predict } = await import('./inference.js?v=5-dua-mobile');
+    const result = await predict(requestFile);
     if (currentFile !== requestFile) return;
     get('predicted-labels').replaceChildren();
     get('predicted-scores').replaceChildren();
     addLabels(get('predicted-labels'), result.labels);
     addScores(get('predicted-scores'), result.scores);
     get('prediction-result').hidden = false;
-    get('photo-status').textContent = 'Analisis selesai.';
+    get('photo-status').textContent = '';
   } catch {
     if (currentFile === requestFile) get('photo-status').textContent = 'Prediksi gagal. Periksa koneksi dan coba lagi.';
   } finally {

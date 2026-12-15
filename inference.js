@@ -1,4 +1,4 @@
-const configUrl = new URL('./model.json?v=5-dua-onnx', import.meta.url);
+const configUrl = new URL('./model.json?v=5-dua-mobile', import.meta.url);
 const runtimeBase = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';
 let runtimePromise;
 
@@ -16,6 +16,25 @@ async function loadModel() {
   return { config, ort };
 }
 
+async function readModel(url) {
+  const cache = await globalThis.caches?.open('cekjalan-v5-dua-mobile').catch(() => null);
+  const cached = await cache?.match(url).catch(() => undefined);
+  const response = cached ?? await fetch(url);
+  if (!response.ok) throw new Error('Model jalan gagal dimuat.');
+  const saved = cache && !cached ? cache.put(url, response.clone()).catch(() => {}) : undefined;
+  const stream = response.body.pipeThrough(new DecompressionStream('gzip'));
+  const data = new Uint8Array(await new Response(stream).arrayBuffer());
+  await saved;
+  return data;
+}
+
+async function loadFold(path, base) {
+  const data = await readModel(new URL(path, import.meta.url).href);
+  if (data.length !== base.length) throw new Error('Ukuran data fold tidak sesuai.');
+  for (let i = 0; i < data.length; i++) data[i] += base[i];
+  return data;
+}
+
 export function decideLabels(scores, thresholds) {
   const labels = ['Normal', 'Damaged', 'Bumpy', 'Wet'];
   const predicted = labels.filter(label => scores[label] >= thresholds[label]);
@@ -26,7 +45,7 @@ export function decideLabels(scores, thresholds) {
   return hasSurfaceDamage ? predicted.filter(label => label !== 'Normal') : predicted;
 }
 
-export async function predict(file, onProgress = () => {}) {
+export async function predict(file) {
   runtimePromise ??= loadModel().catch(error => {
     runtimePromise = undefined;
     throw error;
@@ -52,10 +71,11 @@ export async function predict(file, onProgress = () => {}) {
   }
   const tensor = new ort.Tensor('float32', input, [1, 3, size, size]);
   const probabilities = Array(config.labels.length).fill(0);
-  for (const [index, model] of config.files.entries()) {
-    onProgress(index + 1, config.files.length);
-    const modelUrl = new URL(model, import.meta.url).href;
-    const session = await ort.InferenceSession.create(modelUrl, { executionProviders: ['wasm'] });
+  const [first, ...deltas] = config.files;
+  const base = await readModel(new URL(first, import.meta.url).href);
+  for (const delta of [null, ...deltas]) {
+    const model = delta ? await loadFold(delta, base) : base.slice();
+    const session = await ort.InferenceSession.create(model, { executionProviders: ['wasm'] });
     try {
       const output = await session.run({ [session.inputNames[0]]: tensor });
       const values = output[session.outputNames[0]].data;

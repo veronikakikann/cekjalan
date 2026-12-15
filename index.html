@@ -7,7 +7,7 @@
   <meta name="description" content="Demo UAS klasifikasi multi-label kondisi jalan. Bandingkan performa model dan lihat prediksi per foto.">
   <title>CekJalan — Klasifikasi kondisi jalan</title>
   <link rel="stylesheet" href="./styles.css?v=5-dua">
-  <script type="module" src="./app.js?v=5-dua-onnx"></script>
+  <script type="module" src="./app.js?v=5-dua-mobile"></script>
 </head>
 <body>
   <a class="skip-link" href="#konten">Ke konten utama</a>
@@ -105,7 +105,7 @@
     </section>
 
     <section id="coba" class="demo" aria-labelledby="demo-title" hidden>
-      <div class="demo-header"><h1 id="demo-title">Coba foto jalan</h1><p>Pilih foto jalan untuk melihat label kondisi dan skornya, atau <a class="text-link" href="#galeri">jelajahi contoh V5 Dua</a>.</p></div>
+      <div class="demo-header"><h1 id="demo-title">Coba foto jalan</h1><p>Pilih foto jalan atau <a class="text-link" href="#galeri">lihat contoh</a>.</p></div>
       <div class="demo-grid">
         <section class="surface" aria-labelledby="photo-title">
           <h2 id="photo-title">Foto masukan</h2>
@@ -116,7 +116,7 @@
           </label>
           <input id="photo-input" class="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp">
           <figure id="preview-frame" hidden><img id="preview" alt="Pratinjau foto jalan yang dipilih"><figcaption id="photo-name"></figcaption></figure>
-          <button id="predict-button" class="button button-dark" type="button" disabled>Prediksi kondisi jalan</button>
+          <button id="predict-button" class="button button-dark" type="button" disabled>Cek kondisi jalan</button>
           <p id="photo-status" class="form-status" role="status"></p>
         </section>
         <section class="surface" aria-labelledby="prediction-title">

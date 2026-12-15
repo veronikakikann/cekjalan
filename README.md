@@ -15,9 +15,10 @@ Tab Coba Foto menjalankan lima model ONNX DINOv2-S tanpa TTA di browser dengan O
 Untuk mengulang ekspor, unduh lima checkpoint `model_DINOv2-S_fold*.pt` dari keluaran Notebook V5 Dua. Gunakan Python dengan PyTorch, `timm==1.0.15`, dan ONNX:
 
 ```sh
-python tools/export_dinov2.py /path/to/checkpoints models
+python tools/export_dinov2.py /path/to/checkpoints /path/to/onnx
+python tools/pack_models.py /path/to/onnx models
 ```
 
-Eksportir menyimpan bobot linear dalam INT8 untuk mengurangi ukuran unduhan dan mengembalikannya ke float32 untuk inferensi. Skor pada dasbor dan galeri berasal dari hasil Kaggle. Prediksi pada tab Coba Foto dihitung dari model ONNX.
+Eksportir menyimpan bobot linear dalam INT8 dan mengembalikannya ke float32 untuk inferensi. Pengemas menyimpan fold pertama dan selisih biner empat fold berikutnya dalam berkas gzip. Browser mengembalikan setiap file ONNX byte demi byte sebelum menjalankan inferensi dan menyimpan berkas gzip di cache bila tersedia. Skor pada dasbor dan galeri berasal dari hasil Kaggle.
 
 Browser menerapkan ambang per label. Jika Damaged atau Bumpy lolos, Normal dikeluarkan. Jika semua skor di bawah ambang, label dengan skor tertinggi dipilih, termasuk Wet bila skornya paling tinggi.

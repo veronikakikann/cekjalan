@@ -1,13 +1,11 @@
 {
   "available": true,
-  "downloadMb": 115,
-  "name": "DINOv2-S tanpa TTA (Notebook V5 Dua)",
   "files": [
-    "./models/dinov2-s-fold0.onnx",
-    "./models/dinov2-s-fold1.onnx",
-    "./models/dinov2-s-fold2.onnx",
-    "./models/dinov2-s-fold3.onnx",
-    "./models/dinov2-s-fold4.onnx"
+    "./models/dinov2-s-fold0.onnx.gz",
+    "./models/dinov2-s-fold1.delta.gz",
+    "./models/dinov2-s-fold2.delta.gz",
+    "./models/dinov2-s-fold3.delta.gz",
+    "./models/dinov2-s-fold4.delta.gz"
   ],
   "inputSize": 224,
   "labels": ["Normal", "Damaged", "Bumpy", "Wet"],
