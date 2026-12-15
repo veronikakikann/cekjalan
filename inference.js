@@ -1,6 +1,6 @@
-const configUrl = new URL('./model.json', import.meta.url);
+const configUrl = new URL('./model.json?v=5-dua-onnx', import.meta.url);
 const runtimeBase = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';
-let sessionPromise;
+let runtimePromise;
 
 async function loadModel() {
   const response = await fetch(configUrl);
@@ -10,9 +10,10 @@ async function loadModel() {
   const ort = await import(`${runtimeBase}ort.wasm.min.mjs`);
   ort.env.wasm.wasmPaths = runtimeBase;
   ort.env.wasm.numThreads = 1;
-  const modelUrl = new URL(config.file, import.meta.url).href;
-  const session = await ort.InferenceSession.create(modelUrl, { executionProviders: ['wasm'] });
-  return { config, ort, session };
+  if (!Array.isArray(config.files) || config.files.length !== 5) {
+    throw new Error('Konfigurasi model harus memuat kelima fold.');
+  }
+  return { config, ort };
 }
 
 export function decideLabels(scores, thresholds) {
@@ -25,12 +26,12 @@ export function decideLabels(scores, thresholds) {
   return hasSurfaceDamage ? predicted.filter(label => label !== 'Normal') : predicted;
 }
 
-export async function predict(file) {
-  sessionPromise ??= loadModel().catch(error => {
-    sessionPromise = undefined;
+export async function predict(file, onProgress = () => {}) {
+  runtimePromise ??= loadModel().catch(error => {
+    runtimePromise = undefined;
     throw error;
   });
-  const { config, ort, session } = await sessionPromise;
+  const { config, ort } = await runtimePromise;
   const size = config.inputSize;
   const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
   const canvas = document.createElement('canvas');
@@ -49,13 +50,23 @@ export async function predict(file) {
       input[channel * area + i] = (pixels[4 * i + channel] / 255 - config.mean[channel]) / config.std[channel];
     }
   }
-  const output = await session.run({ [session.inputNames[0]]: new ort.Tensor('float32', input, [1, 3, size, size]) });
-  const values = Array.from(output[session.outputNames[0]].data);
-  if (values.length !== config.labels.length || !values.every(Number.isFinite)) {
-    throw new Error('Output model tidak cocok dengan konfigurasi label.');
+  const tensor = new ort.Tensor('float32', input, [1, 3, size, size]);
+  const probabilities = Array(config.labels.length).fill(0);
+  for (const [index, model] of config.files.entries()) {
+    onProgress(index + 1, config.files.length);
+    const modelUrl = new URL(model, import.meta.url).href;
+    const session = await ort.InferenceSession.create(modelUrl, { executionProviders: ['wasm'] });
+    try {
+      const output = await session.run({ [session.inputNames[0]]: tensor });
+      const values = output[session.outputNames[0]].data;
+      if (values.length !== config.labels.length || values.some(value => !Number.isFinite(value) || value < 0 || value > 1)) {
+        throw new Error('Skor keluaran model tidak cocok dengan konfigurasi label.');
+      }
+      for (const [label, value] of values.entries()) probabilities[label] += value / config.files.length;
+    } finally {
+      await session.release();
+    }
   }
-  const probabilities = config.output === 'probabilities' ? values : values.map(logit => 1 / (1 + Math.exp(-logit)));
-  if (probabilities.some(value => value < 0 || value > 1)) throw new Error('Skor model di luar rentang 0–1.');
   const scores = Object.fromEntries(config.labels.map((label, index) => [label, probabilities[index]]));
   return { scores, labels: decideLabels(scores, config.thresholds) };
 }

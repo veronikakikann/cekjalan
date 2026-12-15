@@ -10,9 +10,14 @@ Dasbor memakai hasil [Notebook Kaggle V5 Dua](https://www.kaggle.com/code/dragon
 
 ## Prediksi foto baru
 
-Tab Coba Foto menyediakan pratinjau lokal. Prediksi untuk unggahan baru memerlukan ekspor ONNX model V5 Dua.
+Tab Coba Foto menjalankan lima model ONNX DINOv2-S tanpa TTA di browser dengan ONNX Runtime Web. Foto diubah ke RGB 224 × 224 dan dinormalisasi di perangkat pengguna. Browser merata-ratakan empat skor sigmoid dari kelima fold sebelum menerapkan ambang pada `model.json`.
 
-1. Ekspor lima checkpoint `model_DINOv2-S_fold*.pt` sebagai satu graph ONNX dengan masukan RGB ternormalisasi `[1, 3, 224, 224]`. Samakan preprocessing dengan notebook. Graph merata-ratakan skor setelah sigmoid untuk lima fold pada foto yang sama, lalu mengeluarkan empat probabilitas sesuai urutan label di `model.json`.
-2. Simpan graph sebagai `model.onnx`. Cocokkan hasil browser dengan skor dari notebook sebelum mengubah `available` ke `true`.
+Untuk mengulang ekspor, unduh lima checkpoint `model_DINOv2-S_fold*.pt` dari keluaran Notebook V5 Dua. Gunakan Python dengan PyTorch, `timm==1.0.15`, dan ONNX:
+
+```sh
+python tools/export_dinov2.py /path/to/checkpoints models
+```
+
+Eksportir menyimpan bobot linear dalam INT8 untuk mengurangi ukuran unduhan dan mengembalikannya ke float32 untuk inferensi. Skor pada dasbor dan galeri berasal dari hasil Kaggle. Prediksi pada tab Coba Foto dihitung dari model ONNX.
 
 Browser menerapkan ambang per label. Jika Damaged atau Bumpy lolos, Normal dikeluarkan. Jika semua skor di bawah ambang, label dengan skor tertinggi dipilih, termasuk Wet bila skornya paling tinggi.
